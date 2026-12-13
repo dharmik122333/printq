@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Loader2, Lock, Store } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
+import PasswordInput from '../components/PasswordInput';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -56,13 +57,12 @@ export function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <input
-            type="password"
+          <PasswordInput
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
-            className="w-full px-3.5 py-2.5 bg-white ink-border focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]"
+            className="px-3.5 py-2.5 bg-white ink-border focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]"
           />
         </div>
         <button
@@ -95,12 +95,19 @@ export function RegisterPage() {
     password: '',
     address: '',
   });
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const passwordsMismatch = confirmPassword.length > 0 && form.password !== confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (form.password !== confirmPassword) {
+      setError('Passwords do not match. Please enter the same password twice.');
+      return;
+    }
     setSubmitting(true);
     try {
       await register(form);
@@ -190,19 +197,38 @@ export function RegisterPage() {
             className="w-full px-3 py-2 bg-white ink-border focus:outline-none"
           />
         </div>
-        <div>
-          <label className="block text-xs font-mono-code font-bold uppercase mb-1">
-            Password (min 8 characters) *
-          </label>
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            placeholder="Strong passphrase"
-            className="w-full px-3 py-2 bg-white ink-border focus:outline-none"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-mono-code font-bold uppercase mb-1">
+              Password (min 8 chars) *
+            </label>
+            <PasswordInput
+              required
+              minLength={8}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="Strong passphrase"
+              className="px-3 py-2 bg-white ink-border focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-mono-code font-bold uppercase mb-1">
+              Confirm Password *
+            </label>
+            <PasswordInput
+              required
+              minLength={8}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter password"
+              className={`px-3 py-2 bg-white ink-border focus:outline-none ${
+                passwordsMismatch ? 'border-[#F04438]' : ''
+              }`}
+            />
+            {passwordsMismatch && (
+              <p className="text-[11px] font-bold text-[#F04438] mt-1">Passwords do not match</p>
+            )}
+          </div>
         </div>
 
         <button
@@ -328,13 +354,12 @@ export function ForgotPasswordPage() {
             <label className="block text-xs font-mono-code font-bold uppercase mb-1">
               New Password (min 8 chars)
             </label>
-            <input
-              type="password"
+            <PasswordInput
               required
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3 py-2.5 bg-white ink-border"
+              className="px-3 py-2.5 bg-white ink-border"
             />
           </div>
           <button

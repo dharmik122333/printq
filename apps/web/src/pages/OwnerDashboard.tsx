@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, apiFetchBlob, formatBytes, getStoredToken, getWsBase } from '../lib/api';
 import QrPosterStudio from '../components/QrPosterStudio';
 import FilePreviewModal from '../components/FilePreviewModal';
+import PasswordInput from '../components/PasswordInput';
 
 type NavTab =
   | 'overview'
@@ -1182,19 +1183,17 @@ function AccountSettingsPanel({
       </div>
       <div className="pt-3 border-t border-[#171717]/20 space-y-3">
         <p className="text-xs font-mono-code font-bold uppercase">Change Password (Optional)</p>
-        <input
-          type="password"
+        <PasswordInput
           placeholder="Current password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className="w-full px-3 py-2 bg-[#FFF5E6] ink-border text-sm"
+          className="px-3 py-2 bg-[#FFF5E6] ink-border text-sm"
         />
-        <input
-          type="password"
+        <PasswordInput
           placeholder="New password (min 8 chars)"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="w-full px-3 py-2 bg-[#FFF5E6] ink-border text-sm"
+          className="px-3 py-2 bg-[#FFF5E6] ink-border text-sm"
         />
       </div>
       <button
