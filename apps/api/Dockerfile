@@ -14,13 +14,15 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+COPY apps/print-agent/package.json ./apps/print-agent/
 
-RUN npm install --omit=dev --workspace=@printq/shared --workspace=@printq/api || npm install --workspace=@printq/shared --workspace=@printq/api
+RUN npm install --workspace=@printq/shared --workspace=@printq/api
 
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 
-RUN npm --workspace=@printq/shared run build && npm --workspace=@printq/api run build
+RUN npm --workspace=@printq/shared run build && npm --workspace=@printq/api run build && npm prune --omit=dev
 
 ENV NODE_ENV=production
 EXPOSE 4000

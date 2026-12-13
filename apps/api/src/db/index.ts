@@ -44,7 +44,11 @@ export async function initDatabase(options?: { memoryOnly?: boolean }): Promise<
 
 async function runMigrations(): Promise<void> {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const migrationsDir = path.join(here, 'migrations');
+  let migrationsDir = path.join(here, 'migrations');
+  const exists = await fs.stat(migrationsDir).then(() => true).catch(() => false);
+  if (!exists) {
+    migrationsDir = path.resolve(here, '../../src/db/migrations');
+  }
   const files = (await fs.readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
 
   for (const file of files) {
