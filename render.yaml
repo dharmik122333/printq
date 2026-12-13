@@ -26,4 +26,4 @@ services:
       - key: FILE_ENCRYPTION_KEY
         generateValue: true
       - key: APP_ORIGIN
-        value: https://your-vercel-app.vercel.app
+        value: https://printq-eta.vercel.app

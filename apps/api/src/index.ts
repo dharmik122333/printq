@@ -29,14 +29,15 @@ export function createApp() {
 
   const allowedOrigins = config.appOrigin
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
   app.use(
     cors({
       origin: (origin, cb) => {
         if (!origin) return cb(null, true);
-        if (allowedOrigins.includes(origin) || config.nodeEnv !== 'production') {
+        const cleanOrigin = origin.replace(/\/$/, '');
+        if (allowedOrigins.includes(cleanOrigin) || config.nodeEnv !== 'production') {
           return cb(null, true);
         }
         return cb(new Error('CORS origin blocked'));
