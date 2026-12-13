@@ -835,19 +835,89 @@ export default function FilePreviewModal({
               </div>
             </div>
 
-            {(isPdf || !isImage) && (
-              <div>
-                <label className="block text-xs font-mono-code font-bold uppercase mb-1">
-                  Page Range (e.g. all, 1-3, 5)
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-mono-code font-bold uppercase">
+                  Pages to Print {pdfPageCount > 0 ? `(1–${pdfPageCount})` : ''}
                 </label>
-                <input
-                  type="text"
-                  value={settings.pageRange}
-                  onChange={(e) => setSettings((s) => ({ ...s, pageRange: e.target.value }))}
-                  className="w-full px-3 py-2 bg-white ink-border text-sm font-mono-code"
-                />
+                {pdfPageCount > 1 && (
+                  <span className="text-[11px] font-mono-code font-bold text-[#2457FF]">
+                    {selectedPages.size}/{pdfPageCount} selected
+                  </span>
+                )}
               </div>
-            )}
+              <input
+                type="text"
+                value={settings.pageRange}
+                disabled={isImage}
+                placeholder="all or 1-3, 5"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSettings((s) => ({ ...s, pageRange: val }));
+                  if (pdfPageCount > 0) {
+                    setSelectedPages(parseRangeToSet(val, pdfPageCount));
+                  }
+                }}
+                className="w-full px-3 py-2 bg-white ink-border text-sm font-mono-code disabled:bg-[#FFF5E6] disabled:text-[#171717]/60"
+              />
+              {isImage ? (
+                <p className="text-[11px] font-mono-code text-[#171717]/60 mt-1">
+                  Single image (1 page) — use Photo Sheet Layout below to tile multiple copies.
+                </p>
+              ) : pdfPageCount > 1 ? (
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  <button
+                    type="button"
+                    onClick={selectAllPdfPages}
+                    className="px-2 py-0.5 border border-[#171717] bg-white hover:bg-[#FFD84D] text-[11px] font-bold cursor-pointer"
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = new Set([currentPdfPage]);
+                      setSelectedPages(next);
+                      setSettings((s) => ({ ...s, pageRange: `${currentPdfPage}` }));
+                    }}
+                    className="px-2 py-0.5 border border-[#171717] bg-white hover:bg-[#FFD84D] text-[11px] font-bold cursor-pointer"
+                  >
+                    Current (#{currentPdfPage})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const odd = new Set(
+                        Array.from({ length: pdfPageCount }, (_, i) => i + 1).filter((p) => p % 2 === 1)
+                      );
+                      setSelectedPages(odd);
+                      setSettings((s) => ({ ...s, pageRange: formatSetToRange(odd, pdfPageCount) }));
+                    }}
+                    className="px-2 py-0.5 border border-[#171717] bg-white hover:bg-[#FFD84D] text-[11px] font-bold cursor-pointer"
+                  >
+                    Odd
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const even = new Set(
+                        Array.from({ length: pdfPageCount }, (_, i) => i + 1).filter((p) => p % 2 === 0)
+                      );
+                      setSelectedPages(even);
+                      setSettings((s) => ({ ...s, pageRange: formatSetToRange(even, pdfPageCount) }));
+                    }}
+                    className="px-2 py-0.5 border border-[#171717] bg-white hover:bg-[#FFD84D] text-[11px] font-bold cursor-pointer"
+                  >
+                    Even
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[11px] font-mono-code text-[#171717]/60 mt-1">
+                  Enter pages to print (e.g. <span className="font-bold">all</span>,{' '}
+                  <span className="font-bold">1-3</span>, or <span className="font-bold">1, 4, 6</span>).
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
