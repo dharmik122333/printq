@@ -36,6 +36,9 @@ export const config = {
     path.join(os.tmpdir(), 'printq-ephemeral-vault'),
   defaultRetentionMinutes: Number(process.env.DEFAULT_RETENTION_MINUTES || 30),
   cleanupIntervalSeconds: Number(process.env.CLEANUP_INTERVAL_SECONDS || 30),
+  inMemoryThresholdBytes: Number(process.env.IN_MEMORY_THRESHOLD_BYTES || 512 * 1024),
+  failedRetryMinutes: Number(process.env.FAILED_RETRY_MINUTES || 10),
+  platformAdminKey: process.env.PLATFORM_ADMIN_KEY || '',
   limits: {
     maxFileSizeMb: Number(process.env.MAX_FILE_SIZE_MB || 25),
     maxOrderSizeMb: Number(process.env.MAX_ORDER_SIZE_MB || 100),

@@ -37,6 +37,19 @@ export async function requireOwnerAuth(
       return;
     }
 
+    // CSRF protection for cookie-authenticated mutating requests
+    if (!bearerToken && cookieToken && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+      const allowed = config.appOrigin
+        .split(',')
+        .map((s) => s.trim().replace(/\/$/, ''))
+        .filter(Boolean);
+      const origin = (req.headers.origin || '').replace(/\/$/, '');
+      if (config.nodeEnv === 'production' && origin && !allowed.includes(origin)) {
+        res.status(403).json({ error: 'CSRF origin check failed' });
+        return;
+      }
+    }
+
     const decoded = jwt.verify(token, config.jwtSecret) as AuthContext;
     // Verify shop ownership still exists in DB (tenant isolation)
     const check = await query<{ id: string }>(

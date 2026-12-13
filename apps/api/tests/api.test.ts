@@ -83,6 +83,8 @@ const testTempDir = path.join(os.tmpdir(), `printq-test-vault-${Date.now()}`);
 
 test.before(async () => {
   config.ephemeralDir = testTempDir;
+  config.inMemoryThresholdBytes = 10; // force disk AES-256-GCM vault for test 1
+  config.platformAdminKey = 'test-platform-admin-secret';
   await initDatabase({ memoryOnly: true });
   const app = createApp();
   server = http.createServer(app);
@@ -418,4 +420,52 @@ test('Password reset, safe CSV/XLSX preview, and Local Print Agent dispatch + au
   });
   assert.equal(reportRes.status, 200);
   assert.equal((await fs.readdir(testTempDir)).length, 0);
+
+  // 5. Platform Admin limits API + In-memory encrypted processing for small files + subset print
+  const adminDenied = await fetch(`${baseUrl}/api/admin/limits`);
+  assert.equal(adminDenied.status, 403);
+
+  const adminPatch = await fetch(`${baseUrl}/api/admin/limits`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-key': 'test-platform-admin-secret',
+    },
+    body: JSON.stringify({ maxZipDepth: 3, maxZipExtractMb: 60 }),
+  });
+  assert.equal(adminPatch.status, 200);
+  const adminJson = (await adminPatch.json()) as { limits: { maxZipDepth: number } };
+  assert.equal(adminJson.limits.maxZipDepth, 3);
+
+  config.inMemoryThresholdBytes = 512 * 1024;
+  const memForm = new FormData();
+  memForm.append('files', new Blob([Buffer.from('In-memory encrypted print')], { type: 'text/plain' }), 'a.txt');
+  memForm.append('files', new Blob([Buffer.from('Second file')], { type: 'text/plain' }), 'b.txt');
+  const memUp = await fetch(`${baseUrl}/api/public/shops/${dataC.shop.shopSlug}/jobs`, {
+    method: 'POST',
+    body: memForm,
+  });
+  assert.equal(memUp.status, 201);
+  const memJob = (await memUp.json()) as { jobId: string };
+  // Zero files touched disk
+  assert.equal((await fs.readdir(testTempDir)).length, 0);
+
+  const memJobs = await fetch(`${baseUrl}/api/owner/jobs`, {
+    headers: { Authorization: `Bearer ${freshToken}` },
+  });
+  const memJobsJson = (await memJobs.json()) as {
+    jobs: Array<{ id: string; files: Array<{ id: string }> }>;
+  };
+  const targetJob = memJobsJson.jobs.find((j) => j.id === memJob.jobId)!;
+  const singleBundle = await fetch(`${baseUrl}/api/owner/jobs/${memJob.jobId}/print-bundle`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${freshToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fileIds: [targetJob.files[0].id] }),
+  });
+  assert.equal(singleBundle.status, 200);
+  const singlePdf = await PDFDocument.load(Buffer.from(await singleBundle.arrayBuffer()));
+  assert.equal(singlePdf.getPageCount(), 1);
 });

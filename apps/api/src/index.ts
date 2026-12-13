@@ -9,6 +9,7 @@ import { initDatabase } from './db/index.js';
 import { authRouter } from './routes/auth.js';
 import { shopRouter } from './routes/shop.js';
 import { jobsRouter } from './routes/jobs.js';
+import { adminRouter } from './routes/admin.js';
 import { attachWebSocketServer } from './realtime/wsHub.js';
 import {
   ensureEphemeralDir,
@@ -76,6 +77,7 @@ export function createApp() {
 
   app.use('/api/auth', authLimiter, authRouter);
   app.use('/api/shop', shopRouter);
+  app.use('/api/admin', adminRouter);
   app.use('/api/public/shops', uploadLimiter);
   app.use('/api', jobsRouter);
 

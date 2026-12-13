@@ -9,6 +9,7 @@ import {
   Crop,
   FlipHorizontal,
   FlipVertical,
+  LayoutGrid,
   Loader2,
   Printer,
   RotateCcw,
@@ -67,6 +68,7 @@ export default function FilePreviewModal({
   const [imgElement, setImgElement] = useState<HTMLImageElement | null>(null);
   const [imgZoom, setImgZoom] = useState(1);
   const [cropMode, setCropMode] = useState(false);
+  const [showLayoutPreview, setShowLayoutPreview] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // PDF viewer state
@@ -371,6 +373,14 @@ export default function FilePreviewModal({
                     <Crop className="w-3.5 h-3.5" /> Aspect Crop
                   </button>
                   <button
+                    onClick={() => setShowLayoutPreview((v) => !v)}
+                    className={`px-2.5 py-1.5 ink-border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                      showLayoutPreview ? 'bg-[#FF5A1F] text-white' : 'bg-[#FFF5E6]'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" /> Sheet Layout Preview
+                  </button>
+                  <button
                     onClick={() => setImgZoom((z) => Math.max(0.5, z - 0.15))}
                     className="p-1.5 bg-[#FFF5E6] ink-border cursor-pointer"
                     title="Zoom Out"
@@ -479,6 +489,16 @@ export default function FilePreviewModal({
                     onChange={(e) => setEdits((ed) => ({ ...ed, contrast: Number(e.target.value) }))}
                   />
                 </label>
+                <label className="flex items-center gap-2 font-bold">
+                  Saturation ({edits.saturation})
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    value={edits.saturation}
+                    onChange={(e) => setEdits((ed) => ({ ...ed, saturation: Number(e.target.value) }))}
+                  />
+                </label>
                 <label className="flex items-center gap-1.5 font-bold cursor-pointer">
                   <input
                     type="checkbox"
@@ -487,6 +507,38 @@ export default function FilePreviewModal({
                   />
                   Grayscale
                 </label>
+                <div className="flex items-center gap-1.5 font-bold">
+                  <span className="font-mono-code uppercase">Resize (px):</span>
+                  <input
+                    type="number"
+                    min={16}
+                    max={12000}
+                    placeholder="Auto W"
+                    value={edits.targetWidthPx ?? ''}
+                    onChange={(e) =>
+                      setEdits((ed) => ({
+                        ...ed,
+                        targetWidthPx: e.target.value ? Number(e.target.value) : null,
+                      }))
+                    }
+                    className="w-20 px-1.5 py-0.5 bg-white border border-[#171717] font-mono-code"
+                  />
+                  <span>×</span>
+                  <input
+                    type="number"
+                    min={16}
+                    max={12000}
+                    placeholder="Auto H"
+                    value={edits.targetHeightPx ?? ''}
+                    onChange={(e) =>
+                      setEdits((ed) => ({
+                        ...ed,
+                        targetHeightPx: e.target.value ? Number(e.target.value) : null,
+                      }))
+                    }
+                    className="w-20 px-1.5 py-0.5 bg-white border border-[#171717] font-mono-code"
+                  />
+                </div>
               </div>
             )}
 
@@ -502,12 +554,16 @@ export default function FilePreviewModal({
                 </div>
               ) : isImage ? (
                 <div className="m-auto p-6 flex flex-col items-center gap-3">
-                  <div
-                    style={{ transform: `scale(${imgZoom})`, transformOrigin: 'center' }}
-                    className="bg-white p-2 ink-border ink-shadow transition-transform"
-                  >
-                    <canvas ref={canvasRef} className="max-w-full max-h-[55vh] block" />
-                  </div>
+                  {showLayoutPreview ? (
+                    <PrintSheetPreview settings={settings} imgObjectUrl={imgObjectUrl} edits={edits} />
+                  ) : (
+                    <div
+                      style={{ transform: `scale(${imgZoom})`, transformOrigin: 'center' }}
+                      className="bg-white p-2 ink-border ink-shadow transition-transform"
+                    >
+                      <canvas ref={canvasRef} className="max-w-full max-h-[55vh] block" />
+                    </div>
+                  )}
                   <p className="text-xs font-mono-code bg-white ink-border px-3 py-1">
                     Print Layout: {settings.photoLayout.replace('_', ' ').toUpperCase()} • Paper:{' '}
                     {settings.paperSize} ({settings.orientation})
@@ -879,6 +935,40 @@ export default function FilePreviewModal({
                     </option>
                   ))}
                 </select>
+                {settings.photoLayout === 'custom_photo' && settings.paperSize !== 'Custom' && (
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <div>
+                      <label className="block text-[11px] font-mono-code font-bold uppercase mb-1">
+                        Photo W (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={20}
+                        max={1200}
+                        value={settings.customWidthMm ?? 102}
+                        onChange={(e) =>
+                          setSettings((s) => ({ ...s, customWidthMm: Number(e.target.value) }))
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white ink-border text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono-code font-bold uppercase mb-1">
+                        Photo H (mm)
+                      </label>
+                      <input
+                        type="number"
+                        min={20}
+                        max={1500}
+                        value={settings.customHeightMm ?? 152}
+                        onChange={(e) =>
+                          setSettings((s) => ({ ...s, customHeightMm: Number(e.target.value) }))
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white ink-border text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -949,4 +1039,93 @@ function formatSetToRange(set: Set<number>, total: number): string {
   }
   ranges.push(start === end ? `${start}` : `${start}-${end}`);
   return ranges.join(', ');
+}
+
+function PrintSheetPreview({
+  settings,
+  imgObjectUrl,
+  edits,
+}: {
+  settings: PrintSettingsDTO;
+  imgObjectUrl: string | null;
+  edits: ImageEditState;
+}) {
+  const baseDims =
+    settings.paperSize === 'Custom'
+      ? { width: settings.customWidthMm ?? 210, height: settings.customHeightMm ?? 297 }
+      : PAPER_DIMENSIONS_MM[settings.paperSize];
+  const sheetW =
+    settings.orientation === 'landscape'
+      ? Math.max(baseDims.width, baseDims.height)
+      : Math.min(baseDims.width, baseDims.height);
+  const sheetH =
+    settings.orientation === 'landscape'
+      ? Math.min(baseDims.width, baseDims.height)
+      : Math.max(baseDims.width, baseDims.height);
+
+  const scale = Math.min(340 / sheetW, 380 / sheetH);
+  const pxW = Math.round(sheetW * scale);
+  const pxH = Math.round(sheetH * scale);
+
+  const filterCss = `brightness(${100 + edits.brightness}%) contrast(${100 + edits.contrast}%) saturate(${
+    edits.grayscale || settings.colourMode === 'bw' ? 0 : 100 + edits.saturation
+  }%)`;
+
+  const renderCells = () => {
+    if (!imgObjectUrl) return null;
+    if (settings.photoLayout === 'passport_grid') {
+      const cols = Math.max(1, Math.floor((sheetW - 12) / 39));
+      const rows = Math.max(1, Math.floor((sheetH - 12) / 49));
+      const count = cols * rows;
+      return (
+        <div
+          className="w-full h-full grid gap-1 p-2 place-items-center"
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        >
+          {Array.from({ length: count }).map((_, idx) => (
+            <div key={idx} className="w-full h-full border border-[#171717]/25 overflow-hidden flex items-center justify-center bg-white">
+              <img src={imgObjectUrl} alt="" style={{ filter: filterCss }} className="w-full h-full object-contain" />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (settings.photoLayout === 'multi_2up' || settings.photoLayout === 'multi_4up') {
+      const count = settings.photoLayout === 'multi_4up' ? 4 : 2;
+      return (
+        <div className={`w-full h-full grid gap-2 p-3 ${count === 4 ? 'grid-cols-2 grid-rows-2' : 'grid-cols-2'}`}>
+          {Array.from({ length: count }).map((_, idx) => (
+            <div key={idx} className="w-full h-full border border-[#171717]/15 overflow-hidden flex items-center justify-center">
+              <img src={imgObjectUrl} alt="" style={{ filter: filterCss }} className="max-w-full max-h-full object-contain" />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="w-full h-full p-3 flex items-center justify-center">
+        <img
+          src={imgObjectUrl}
+          alt="Sheet preview"
+          style={{
+            filter: filterCss,
+            transform: `rotate(${edits.rotateDeg}deg) scaleX(${edits.flipX ? -1 : 1}) scaleY(${edits.flipY ? -1 : 1})`,
+          }}
+          className="max-w-full max-h-full object-contain"
+        />
+      </div>
+    );
+  };
+
+  return (
+    <div
+      style={{ width: pxW, height: pxH }}
+      className="bg-white ink-border ink-shadow relative overflow-hidden"
+    >
+      <span className="absolute top-1 left-1.5 text-[10px] font-mono-code text-[#171717]/50 z-10">
+        {Math.round(sheetW)}×{Math.round(sheetH)}mm
+      </span>
+      {renderCells()}
+    </div>
+  );
 }

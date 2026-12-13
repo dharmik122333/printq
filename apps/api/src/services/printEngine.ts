@@ -214,6 +214,28 @@ export async function buildPrintReadyPdf(items: PrintableSourceItem[]): Promise<
               drawFittedImage(page, embedded, bx, by, cellW, cellH, 'fit', 100);
             }
           }
+        } else if (
+          settings.photoLayout === 'photo_4x6' ||
+          settings.photoLayout === 'photo_5x7' ||
+          settings.photoLayout === 'custom_photo'
+        ) {
+          let boxW = 101.6 * MM_TO_PT;
+          let boxH = 152.4 * MM_TO_PT;
+          if (settings.photoLayout === 'photo_5x7') {
+            boxW = 127 * MM_TO_PT;
+            boxH = 177.8 * MM_TO_PT;
+          } else if (settings.photoLayout === 'custom_photo') {
+            boxW = (settings.customWidthMm ?? 101.6) * MM_TO_PT;
+            boxH = (settings.customHeightMm ?? 152.4) * MM_TO_PT;
+          }
+          if (settings.orientation === 'landscape' && boxH > boxW) {
+            [boxW, boxH] = [boxH, boxW];
+          }
+          const availW = Math.min(boxW, targetSize.width - margin * 2);
+          const availH = Math.min(boxH, targetSize.height - margin * 2);
+          const bx = (targetSize.width - availW) / 2;
+          const by = (targetSize.height - availH) / 2;
+          drawFittedImage(page, embedded, bx, by, availW, availH, 'fit', 100);
         } else {
           drawFittedImage(
             page,

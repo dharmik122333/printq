@@ -861,13 +861,15 @@ async function updateJobCompletion(
   status: 'ready_to_print' | 'printing' | 'completed' | 'failed',
   errorMessage?: string
 ) {
+  const retryCutoff = new Date(Date.now() + config.failedRetryMinutes * 60 * 1000).toISOString();
   await query(
     `UPDATE print_jobs
      SET status = $1,
          error_message = $2,
-         completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE completed_at END
+         completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE completed_at END,
+         expires_at = CASE WHEN $1 = 'failed' THEN LEAST(expires_at, $5::timestamptz) ELSE expires_at END
      WHERE id = $3 AND shop_id = $4`,
-    [status, errorMessage ?? null, jobId, shopId]
+    [status, errorMessage ?? null, jobId, shopId, retryCutoff]
   );
 
   let filesDeleted = false;

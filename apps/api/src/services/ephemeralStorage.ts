@@ -14,6 +14,10 @@ export interface StoredEphemeralBlob {
 }
 
 const UUID_BLOB_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.enc$/i;
+const MEM_BLOB_RE = /^mem:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Encrypted in-memory vault for smaller files so they never touch disk
+const memoryVault = new Map<string, Buffer>();
 
 export async function ensureEphemeralDir(): Promise<void> {
   await fs.mkdir(config.ephemeralDir, { recursive: true, mode: 0o700 });
@@ -32,9 +36,16 @@ function resolveSafeBlobPath(storageRef: string): string {
 }
 
 export async function storeEncryptedEphemeralFile(plaintext: Buffer): Promise<StoredEphemeralBlob> {
+  const { ciphertext, ivHex, authTagHex } = encryptBuffer(plaintext);
+
+  if (plaintext.length <= config.inMemoryThresholdBytes) {
+    const storageRef = `mem://${newId()}`;
+    memoryVault.set(storageRef, ciphertext);
+    return { storageRef, ivHex, authTagHex };
+  }
+
   await ensureEphemeralDir();
   const storageRef = `${newId()}.enc`;
-  const { ciphertext, ivHex, authTagHex } = encryptBuffer(plaintext);
   const targetPath = resolveSafeBlobPath(storageRef);
   await fs.writeFile(targetPath, ciphertext, { mode: 0o600 });
   return { storageRef, ivHex, authTagHex };
@@ -45,6 +56,13 @@ export async function readEncryptedEphemeralFile(
   ivHex: string,
   authTagHex: string
 ): Promise<Buffer> {
+  if (MEM_BLOB_RE.test(storageRef)) {
+    const ciphertext = memoryVault.get(storageRef);
+    if (!ciphertext) {
+      throw new Error('In-memory temporary file is no longer available (expired or restarted)');
+    }
+    return decryptBuffer(ciphertext, ivHex, authTagHex);
+  }
   const targetPath = resolveSafeBlobPath(storageRef);
   const ciphertext = await fs.readFile(targetPath);
   return decryptBuffer(ciphertext, ivHex, authTagHex);
@@ -52,6 +70,15 @@ export async function readEncryptedEphemeralFile(
 
 export async function securelyDeleteEphemeralBlob(storageRef: string | null): Promise<boolean> {
   if (!storageRef) return false;
+  if (MEM_BLOB_RE.test(storageRef)) {
+    const buf = memoryVault.get(storageRef);
+    if (buf) {
+      buf.fill(0);
+      memoryVault.delete(storageRef);
+      return true;
+    }
+    return false;
+  }
   try {
     const targetPath = resolveSafeBlobPath(storageRef);
     const stat = await fs.stat(targetPath).catch(() => null);

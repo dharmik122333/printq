@@ -639,7 +639,19 @@ function JobCard({
   onPurge: (jobId: string) => void;
 }) {
   const files = job.files || [];
-  const hasActiveFiles = files.some((f) => !f.deletedAt);
+  const activeFiles = files.filter((f) => !f.deletedAt);
+  const hasActiveFiles = activeFiles.length > 0;
+  const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
+
+  const toggleSelect = (id: string) => {
+    setSelectedFileIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const activeSelected = activeFiles.filter((f) => selectedFileIds.has(f.id)).map((f) => f.id);
 
   const badgeColor =
     job.status === 'completed'
@@ -690,8 +702,17 @@ function JobCard({
                 className="ink-btn bg-[#FF5A1F] text-[#FFF5E6] px-4 py-2 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {printing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
-                Print Entire Order
+                {job.status === 'failed' ? 'Retry Print' : 'Print Entire Order'}
               </button>
+              {activeSelected.length > 0 && activeSelected.length < activeFiles.length && (
+                <button
+                  onClick={() => onBrowserPrint(job, activeSelected)}
+                  disabled={printing}
+                  className="ink-btn bg-[#FFD84D] text-[#171717] px-3.5 py-2 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Selected ({activeSelected.length})
+                </button>
+              )}
               {onlineAgent && (
                 <button
                   onClick={() => onAgentPrint(job, onlineAgent.id)}
@@ -731,6 +752,15 @@ function JobCard({
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
+                {!isDeleted && activeFiles.length > 1 && (
+                  <input
+                    type="checkbox"
+                    checked={selectedFileIds.has(f.id)}
+                    onChange={() => toggleSelect(f.id)}
+                    aria-label={`Select ${f.originalFilename} for batch print`}
+                    className="w-4 h-4 accent-[#FF5A1F] shrink-0 cursor-pointer"
+                  />
+                )}
                 <KindIcon kind={f.detectedFileType} />
                 <div className="min-w-0">
                   <p className="text-xs font-bold truncate">{f.originalFilename}</p>
