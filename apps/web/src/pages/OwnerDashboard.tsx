@@ -22,6 +22,7 @@ import {
   Search,
   Settings,
   Shield,
+  SlidersHorizontal,
   Store,
   Trash2,
   Wifi,
@@ -473,6 +474,7 @@ export default function OwnerDashboard() {
                       onAgentPrint={handleAgentDispatch}
                       onComplete={(id) => handleUpdateJobStatus(id, 'completed')}
                       onPurge={handleManualPurge}
+                      onSaved={fetchJobs}
                     />
                   ))}
                 </div>
@@ -537,6 +539,7 @@ export default function OwnerDashboard() {
                     onAgentPrint={handleAgentDispatch}
                     onComplete={(id) => handleUpdateJobStatus(id, 'completed')}
                     onPurge={handleManualPurge}
+                    onSaved={fetchJobs}
                   />
                 ))}
               </div>
@@ -628,6 +631,7 @@ function JobCard({
   onAgentPrint,
   onComplete,
   onPurge,
+  onSaved,
 }: {
   job: PrintJobDTO;
   printing: boolean;
@@ -637,11 +641,29 @@ function JobCard({
   onAgentPrint: (job: PrintJobDTO, printerId: string) => void;
   onComplete: (jobId: string) => void;
   onPurge: (jobId: string) => void;
+  onSaved: () => Promise<void> | void;
 }) {
   const files = job.files || [];
   const activeFiles = files.filter((f) => !f.deletedAt);
   const hasActiveFiles = activeFiles.length > 0;
+  const [editingOrder, setEditingOrder] = useState(false);
   const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
+  const [draftPageRanges, setDraftPageRanges] = useState<Record<string, string>>({});
+  const [draftCopies, setDraftCopies] = useState<Record<string, number>>({});
+  const [savingDrafts, setSavingDrafts] = useState(false);
+
+  const openEditMode = () => {
+    setSelectedFileIds(new Set(activeFiles.map((f) => f.id)));
+    const ranges: Record<string, string> = {};
+    const copies: Record<string, number> = {};
+    for (const f of activeFiles) {
+      ranges[f.id] = f.printSettings.pageRange || 'all';
+      copies[f.id] = f.printSettings.copies || 1;
+    }
+    setDraftPageRanges(ranges);
+    setDraftCopies(copies);
+    setEditingOrder(true);
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedFileIds((prev) => {
@@ -651,7 +673,42 @@ function JobCard({
       return next;
     });
   };
+
   const activeSelected = activeFiles.filter((f) => selectedFileIds.has(f.id)).map((f) => f.id);
+
+  const saveDraftSettings = async () => {
+    setSavingDrafts(true);
+    try {
+      const updates: Promise<unknown>[] = [];
+      for (const f of activeFiles) {
+        const nextRange = (draftPageRanges[f.id] ?? f.printSettings.pageRange).trim() || 'all';
+        const nextCopies = Math.max(1, Math.min(200, draftCopies[f.id] ?? f.printSettings.copies));
+        if (
+          nextRange !== f.printSettings.pageRange ||
+          nextCopies !== f.printSettings.copies
+        ) {
+          updates.push(
+            apiFetch(`/api/owner/files/${f.id}/settings`, {
+              method: 'PATCH',
+              body: JSON.stringify({ pageRange: nextRange, copies: nextCopies }),
+            })
+          );
+        }
+      }
+      if (updates.length > 0) {
+        await Promise.all(updates);
+        await onSaved();
+      }
+    } finally {
+      setSavingDrafts(false);
+    }
+  };
+
+  const handlePrintSelected = async () => {
+    if (activeSelected.length === 0) return;
+    await saveDraftSettings();
+    onBrowserPrint(job, activeSelected);
+  };
 
   const badgeColor =
     job.status === 'completed'
@@ -696,6 +753,51 @@ function JobCard({
         <div className="flex flex-wrap items-center gap-2">
           {hasActiveFiles && (
             <>
+              {!editingOrder ? (
+                <button
+                  onClick={openEditMode}
+                  className="ink-btn bg-white text-[#171717] px-3 py-2 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" /> Edit
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() =>
+                      setSelectedFileIds(
+                        activeSelected.length === activeFiles.length
+                          ? new Set()
+                          : new Set(activeFiles.map((f) => f.id))
+                      )
+                    }
+                    className="px-2.5 py-2 border-2 border-[#171717] bg-[#FFF5E6] text-xs font-bold cursor-pointer"
+                  >
+                    {activeSelected.length === activeFiles.length ? 'Clear All' : 'Select All'}
+                  </button>
+                  <button
+                    onClick={handlePrintSelected}
+                    disabled={printing || savingDrafts || activeSelected.length === 0}
+                    className="ink-btn bg-[#FFD84D] text-[#171717] px-3.5 py-2 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {savingDrafts ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5" />
+                    )}
+                    Print Selected ({activeSelected.length})
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await saveDraftSettings();
+                      setEditingOrder(false);
+                    }}
+                    disabled={savingDrafts}
+                    className="px-3 py-2 border-2 border-[#171717] bg-[#171717] text-[#FFF5E6] text-xs font-bold cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </>
+              )}
               <button
                 onClick={() => onBrowserPrint(job)}
                 disabled={printing}
@@ -704,15 +806,6 @@ function JobCard({
                 {printing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
                 {job.status === 'failed' ? 'Retry Print' : 'Print Entire Order'}
               </button>
-              {activeSelected.length > 0 && activeSelected.length < activeFiles.length && (
-                <button
-                  onClick={() => onBrowserPrint(job, activeSelected)}
-                  disabled={printing}
-                  className="ink-btn bg-[#FFD84D] text-[#171717] px-3.5 py-2 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Printer className="w-3.5 h-3.5" /> Print Selected ({activeSelected.length})
-                </button>
-              )}
               {onlineAgent && (
                 <button
                   onClick={() => onAgentPrint(job, onlineAgent.id)}
@@ -744,40 +837,84 @@ function JobCard({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
         {files.map((f) => {
           const isDeleted = Boolean(f.deletedAt);
+          const isSelected = selectedFileIds.has(f.id);
           return (
             <div
               key={f.id}
-              className={`p-3 border-2 border-[#171717] flex items-center justify-between gap-2 ${
-                isDeleted ? 'bg-[#171717]/5 opacity-60' : 'bg-[#FFF5E6]'
+              className={`p-3 border-2 border-[#171717] space-y-2 ${
+                isDeleted
+                  ? 'bg-[#171717]/5 opacity-60'
+                  : editingOrder && !isSelected
+                    ? 'bg-[#FFF5E6]/50 opacity-70'
+                    : 'bg-[#FFF5E6]'
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {!isDeleted && activeFiles.length > 1 && (
-                  <input
-                    type="checkbox"
-                    checked={selectedFileIds.has(f.id)}
-                    onChange={() => toggleSelect(f.id)}
-                    aria-label={`Select ${f.originalFilename} for batch print`}
-                    className="w-4 h-4 accent-[#FF5A1F] shrink-0 cursor-pointer"
-                  />
-                )}
-                <KindIcon kind={f.detectedFileType} />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold truncate">{f.originalFilename}</p>
-                  <p className="text-[11px] font-mono-code text-[#171717]/70 truncate">
-                    {isDeleted
-                      ? 'Files wiped'
-                      : `${f.printSettings.paperSize} • ${f.printSettings.colourMode.toUpperCase()} • ×${f.printSettings.copies}`}
-                  </p>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {editingOrder && !isDeleted && (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(f.id)}
+                      aria-label={`Select ${f.originalFilename} for print`}
+                      className="w-4 h-4 accent-[#FF5A1F] shrink-0 cursor-pointer"
+                    />
+                  )}
+                  <KindIcon kind={f.detectedFileType} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">{f.originalFilename}</p>
+                    <p className="text-[11px] font-mono-code text-[#171717]/70 truncate">
+                      {isDeleted
+                        ? 'Files wiped'
+                        : `${f.printSettings.paperSize} • ${f.printSettings.colourMode.toUpperCase()} • ×${f.printSettings.copies}${
+                            f.printSettings.pageRange !== 'all' ? ` • p.${f.printSettings.pageRange}` : ''
+                          }`}
+                    </p>
+                  </div>
                 </div>
+                {!isDeleted && (
+                  <button
+                    onClick={() => onPreviewFile(f)}
+                    className="px-2.5 py-1.5 bg-white ink-border text-xs font-bold flex items-center gap-1 hover:bg-[#FFD84D] shrink-0 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Preview / Edit
+                  </button>
+                )}
               </div>
-              {!isDeleted && (
-                <button
-                  onClick={() => onPreviewFile(f)}
-                  className="px-2.5 py-1.5 bg-white ink-border text-xs font-bold flex items-center gap-1 hover:bg-[#FFD84D] shrink-0 cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" /> Preview / Edit
-                </button>
+
+              {editingOrder && !isDeleted && (
+                <div className="pt-2 border-t border-[#171717]/20 flex flex-wrap items-center gap-2 text-[11px]">
+                  {f.detectedFileType !== 'image' && (
+                    <label className="flex items-center gap-1 font-mono-code font-bold flex-1 min-w-[140px]">
+                      <span>Pages{f.pageCount ? ` (1-${f.pageCount})` : ''}:</span>
+                      <input
+                        type="text"
+                        value={draftPageRanges[f.id] ?? f.printSettings.pageRange}
+                        onChange={(e) =>
+                          setDraftPageRanges((prev) => ({ ...prev, [f.id]: e.target.value }))
+                        }
+                        placeholder="all or 1-3, 5"
+                        className="w-full px-1.5 py-1 bg-white border border-[#171717] font-mono-code text-[11px]"
+                      />
+                    </label>
+                  )}
+                  <label className="flex items-center gap-1 font-mono-code font-bold">
+                    <span>Copies:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={draftCopies[f.id] ?? f.printSettings.copies}
+                      onChange={(e) =>
+                        setDraftCopies((prev) => ({
+                          ...prev,
+                          [f.id]: Math.max(1, Number(e.target.value)),
+                        }))
+                      }
+                      className="w-14 px-1.5 py-1 bg-white border border-[#171717] font-mono-code text-[11px]"
+                    />
+                  </label>
+                </div>
               )}
             </div>
           );
