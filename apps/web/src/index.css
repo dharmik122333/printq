@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FFF5E6;
+    color: #171717;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-editorial {
+    font-family: var(--font-serif);
+  }
+
+  .font-mono-code {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Crisp Swiss Brutalist offset shadows & tactile interactions */
+.ink-border {
+  border: 2px solid #171717;
+}
+
+.ink-shadow {
+  box-shadow: 4px 4px 0px #171717;
+}
+
+.ink-shadow-lg {
+  box-shadow: 7px 7px 0px #171717;
+}
+
+.ink-btn {
+  border: 2px solid #171717;
+  box-shadow: 3px 3px 0px #171717;
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.ink-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #171717;
+}
+
+.ink-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #171717;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

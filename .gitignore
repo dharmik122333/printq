@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+*.tsbuildinfo
+.DS_Store
+apps/api/ephemeral-data
+apps/api/.pglite-data
+apps/print-agent/.agent-tmp

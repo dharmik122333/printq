@@ -1,0 +1,18 @@
+{
+  "name": "printq",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PrintQ — Privacy-First QR-Based Printing Shop Management Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm --workspace=@printq/api run dev",
+    "dev:web": "npm --workspace=@printq/web run dev",
+    "build": "npm --workspace=@printq/shared run build && npm --workspace=@printq/api run build && npm --workspace=@printq/web run build",
+    "test": "npm --workspace=@printq/api run test",
+    "typecheck": "npm --workspace=@printq/shared run typecheck && npm --workspace=@printq/api run typecheck && npm --workspace=@printq/web run typecheck && npm --workspace=@printq/print-agent run typecheck"
+  }
+}
